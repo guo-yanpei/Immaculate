@@ -872,6 +872,8 @@ class Scheduler(SchedulerInterface):
         pooler_outputs = model_runner_output.pooler_output
         num_nans_in_logits = model_runner_output.num_nans_in_logits
         kv_connector_output = model_runner_output.kv_connector_output
+        i19260817 = model_runner_output.i19260817
+        selected_expert_ids = model_runner_output.selected_expert_ids
 
         outputs: dict[int, list[EngineCoreOutput]] = defaultdict(list)
         spec_decoding_stats: Optional[SpecDecodingStats] = None
@@ -961,6 +963,11 @@ class Scheduler(SchedulerInterface):
             if new_token_ids or pooler_output is not None \
                 or kv_transfer_params:
 
+                expert_ids = (
+                    selected_expert_ids[req_index]
+                    if selected_expert_ids is not None
+                    else None
+                )
                 # Add EngineCoreOutput for this Request.
                 outputs[request.client_index].append(
                     EngineCoreOutput(
@@ -975,6 +982,8 @@ class Scheduler(SchedulerInterface):
                         kv_transfer_params=kv_transfer_params,
                         trace_headers=request.trace_headers,
                         num_cached_tokens=request.num_cached_tokens,
+                        i19260817=i19260817,
+                        selected_expert_ids=expert_ids
                     ))
             else:
                 # Invariant: EngineCore returns no partial prefill outputs.

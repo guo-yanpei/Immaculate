@@ -7,9 +7,9 @@ from dataclasses import dataclass
 from typing import Any, Optional, Union, cast
 
 import torch
-
+import numpy as np
 from vllm.outputs import (CompletionOutput, PoolingOutput,
-                          PoolingRequestOutput, RequestOutput)
+                          PoolingRequestOutput, RequestOutput, AdditionalOutput)
 from vllm.sampling_params import RequestOutputKind
 from vllm.tracing import (SpanAttributes, SpanKind, Tracer,
                           extract_trace_context)
@@ -75,7 +75,7 @@ class RequestOutputCollector:
 class OutputProcessorOutput:
     request_outputs: list[Union[RequestOutput, PoolingRequestOutput]]
     reqs_to_abort: list[str]
-
+    # additional_outputs: list[AdditionalOutput]
 
 class RequestState:
 
@@ -118,7 +118,7 @@ class RequestState:
         self.is_prefilling = True
         self.queue = queue
         self.num_cached_tokens = 0
-
+        self.selected_expert_ids: list[np.ndarray] = []
         self.stats = RequestStateStats(
             arrival_time=arrival_time) if log_stats else None
 
@@ -428,6 +428,9 @@ class OutputProcessor:
             req_state.num_cached_tokens = engine_core_output.num_cached_tokens
             req_state.is_prefilling = False
 
+            selected_expert_ids = engine_core_output.selected_expert_ids
+            req_state.selected_expert_ids.append(selected_expert_ids)
+
             if pooling_output is None:
                 assert req_state.detokenizer is not None
                 assert req_state.logprobs_processor is not None
@@ -452,6 +455,7 @@ class OutputProcessor:
                     req_state.queue.put(request_output)
                 else:
                     # LLMEngine: return list of RequestOutputs.
+                    request_output.selected_expert_ids = req_state.selected_expert_ids
                     request_outputs.append(request_output)
 
             # Free completed requests.

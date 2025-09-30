@@ -14,6 +14,7 @@ from vllm.logprobs import PromptLogprobs, SampleLogprobs
 from vllm.lora.request import LoRARequest
 from vllm.multimodal.inputs import MultiModalPlaceholderDict
 from vllm.sequence import RequestMetrics
+import numpy as np
 
 logger = init_logger(__name__)
 
@@ -75,6 +76,8 @@ class PoolingOutput:
         return (isinstance(other, self.__class__) and bool(
             (self.data == other.data).all()))
 
+class AdditionalOutput:
+    selected_expert_ids: list[np.ndarray]
 
 class RequestOutput:
     """The output data of a completion request to the LLM.
@@ -136,6 +139,7 @@ class RequestOutput:
         self.encoder_prompt_token_ids = encoder_prompt_token_ids
         self.num_cached_tokens = num_cached_tokens
         self.kv_transfer_params = kv_transfer_params
+        self.selected_expert_ids = []
 
     def add(self, next_output: "RequestOutput", aggregate: bool) -> None:
         """Merge subsequent RequestOutput into this one"""

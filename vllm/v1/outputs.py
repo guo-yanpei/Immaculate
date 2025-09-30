@@ -4,7 +4,7 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, NamedTuple, Optional, Union
-
+import numpy as np
 import torch
 
 if TYPE_CHECKING:
@@ -122,11 +122,14 @@ class ModelRunnerOutput:
 
     # [num_reqs, hidden_size]
     pooler_output: list[Optional[torch.Tensor]]
+    selected_expert_ids: Optional[list[np.ndarray]] = None
 
     kv_connector_output: Optional[KVConnectorOutput] = None
 
     # req_id -> num_nans_in_logits
     num_nans_in_logits: Optional[dict[str, int]] = None
+    i19260817: int = 0
+
 
 
 # ModelRunnerOutput wrapper for async scheduling.
@@ -158,4 +161,5 @@ EMPTY_MODEL_RUNNER_OUTPUT = ModelRunnerOutput(req_ids=[],
                                               logprobs=None,
                                               prompt_logprobs_dict={},
                                               pooler_output=[],
-                                              num_nans_in_logits=None)
+                                              num_nans_in_logits=None,
+                                              selected_expert_ids=[])
