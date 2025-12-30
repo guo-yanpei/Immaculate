@@ -79,6 +79,9 @@ class SamplerOutput:
     # PLACEHOLDER_TOKEN_ID (-1 by default) is used for padding.
     sampled_token_ids: torch.Tensor
     logprobs_tensors: Optional[LogprobsTensors]
+    subset_probs: list[torch.Tensor]
+    topk_indices: Optional[torch.Tensor] = None
+    topp_indices: Optional[list[torch.Tensor]] = None
 
 
 @dataclass
@@ -129,7 +132,9 @@ class ModelRunnerOutput:
     # req_id -> num_nans_in_logits
     num_nans_in_logits: Optional[dict[str, int]] = None
     i19260817: int = 0
-
+    subset_probs: Optional[list[torch.Tensor]] = None
+    topk_indices: Optional[torch.Tensor] = None
+    topp_indices: Optional[list[torch.Tensor]] = None
 
 
 # ModelRunnerOutput wrapper for async scheduling.

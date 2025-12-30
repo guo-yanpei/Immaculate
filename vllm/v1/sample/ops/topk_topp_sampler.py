@@ -81,20 +81,21 @@ class TopKTopPSampler(nn.Module):
         generators: dict[int, torch.Generator],
         k: Optional[torch.Tensor],
         p: Optional[torch.Tensor],
-    ) -> tuple[torch.Tensor, Optional[torch.Tensor]]:
+    ) -> tuple[torch.Tensor, Optional[torch.Tensor], Optional[torch.Tensor], Optional[list[torch.Tensor]], list[torch.Tensor]]:
         """
         PyTorch-native implementation of top-k and top-p sampling.
 
         The logits tensor may be updated in-place.
         """
-        logits = self.apply_top_k_top_p(logits, k, p)
+        logits, topk_indices, topp_indices = self.apply_top_k_top_p(logits, k, p)
         logits_to_return = None
         if self.logprobs_mode == "processed_logits":
             logits_to_return = logits
         elif self.logprobs_mode == "processed_logprobs":
             logits_to_return = logits.log_softmax(dim=-1, dtype=torch.float32)
         probs = logits.softmax(dim=-1, dtype=torch.float32)
-        return random_sample(probs, generators), logits_to_return
+        subset_probs = [probs[i, topp_indices[i]].cpu().numpy() for i in range(probs.size(0))]
+        return random_sample(probs, generators), logits_to_return, topk_indices, topp_indices, subset_probs
 
     def forward_cuda(
         self,
@@ -165,7 +166,7 @@ def apply_top_k_top_p(
     logits: torch.Tensor,
     k: Optional[torch.Tensor],
     p: Optional[torch.Tensor],
-) -> torch.Tensor:
+) -> tuple[torch.Tensor, Optional[torch.Tensor], Optional[list[torch.Tensor]]]:
     """Apply top-k and top-p masks to the logits.
 
     If a top-p is used, this function will sort the logits tensor,
@@ -190,6 +191,11 @@ def apply_top_k_top_p(
         top_k_mask = logits_sort < top_k_mask
         logits_sort.masked_fill_(top_k_mask, -float("inf"))
 
+        k_int = int(k[0].item())
+        topk_indices = logits_idx[:, -k_int:].detach().cpu().numpy()
+    else:
+        topk_indices = None
+
     if p is not None:
         # Apply top-p.
         probs_sort = logits_sort.softmax(dim=-1)
@@ -199,9 +205,14 @@ def apply_top_k_top_p(
         top_p_mask[:, -1] = False
         logits_sort.masked_fill_(top_p_mask, -float("inf"))
 
+        keep_mask = ~top_p_mask
+        topp_indices = [logits_idx[0][keep_mask[0]].detach().cpu().numpy() for i in range(logits.size(0))]
+    else:
+        topp_indices = None
+
     # Re-sort the probabilities.
     logits = logits_sort.scatter(dim=-1, index=logits_idx, src=logits_sort)
-    return logits
+    return logits, topk_indices, topp_indices
 
 
 def apply_top_k_only(

@@ -963,11 +963,13 @@ class Scheduler(SchedulerInterface):
             if new_token_ids or pooler_output is not None \
                 or kv_transfer_params:
 
-                expert_ids = (
-                    selected_expert_ids[req_index]
-                    if selected_expert_ids is not None
-                    else None
-                )
+                # expert_ids = (
+                #     selected_expert_ids[req_index]
+                #     if selected_expert_ids is not None
+                #     else None
+                # )
+                expert_ids = selected_expert_ids
+                assert model_runner_output.subset_probs is not None
                 # Add EngineCoreOutput for this Request.
                 outputs[request.client_index].append(
                     EngineCoreOutput(
@@ -983,7 +985,10 @@ class Scheduler(SchedulerInterface):
                         trace_headers=request.trace_headers,
                         num_cached_tokens=request.num_cached_tokens,
                         i19260817=i19260817,
-                        selected_expert_ids=expert_ids
+                        selected_expert_ids=expert_ids,
+                        topk_indices=model_runner_output.topk_indices,
+                        topp_indices=model_runner_output.topp_indices,
+                        subset_probs=model_runner_output.subset_probs,
                     ))
             else:
                 # Invariant: EngineCore returns no partial prefill outputs.

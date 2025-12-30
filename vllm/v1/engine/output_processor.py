@@ -119,6 +119,9 @@ class RequestState:
         self.queue = queue
         self.num_cached_tokens = 0
         self.selected_expert_ids: list[np.ndarray] = []
+        self.topk_indices: list[np.ndarray] = []
+        self.topp_indices: list[np.ndarray] = []
+        self.subset_probs: list[np.ndarray] = []
         self.stats = RequestStateStats(
             arrival_time=arrival_time) if log_stats else None
 
@@ -430,6 +433,10 @@ class OutputProcessor:
 
             selected_expert_ids = engine_core_output.selected_expert_ids
             req_state.selected_expert_ids.append(selected_expert_ids)
+            req_state.topk_indices.append(engine_core_output.topk_indices)
+            req_state.topp_indices.append(engine_core_output.topp_indices[0])
+            req_state.subset_probs.append(engine_core_output.subset_probs[0])
+            assert len(engine_core_output.topp_indices) == 1
 
             if pooling_output is None:
                 assert req_state.detokenizer is not None
@@ -456,6 +463,9 @@ class OutputProcessor:
                 else:
                     # LLMEngine: return list of RequestOutputs.
                     request_output.selected_expert_ids = req_state.selected_expert_ids
+                    request_output.topk_indices = req_state.topk_indices
+                    request_output.topp_indices = req_state.topp_indices
+                    request_output.subset_probs = req_state.subset_probs
                     request_outputs.append(request_output)
 
             # Free completed requests.

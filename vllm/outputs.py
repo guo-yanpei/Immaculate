@@ -140,6 +140,9 @@ class RequestOutput:
         self.num_cached_tokens = num_cached_tokens
         self.kv_transfer_params = kv_transfer_params
         self.selected_expert_ids = []
+        self.topk_indices = []
+        self.topp_indices = []
+        self.subset_probs = []
 
     def add(self, next_output: "RequestOutput", aggregate: bool) -> None:
         """Merge subsequent RequestOutput into this one"""
