@@ -434,9 +434,8 @@ class OutputProcessor:
             selected_expert_ids = engine_core_output.selected_expert_ids
             req_state.selected_expert_ids.append(selected_expert_ids)
             req_state.topk_indices.append(engine_core_output.topk_indices)
-            req_state.topp_indices.append(engine_core_output.topp_indices[0])
-            req_state.subset_probs.append(engine_core_output.subset_probs[0])
-            assert len(engine_core_output.topp_indices) == 1
+            req_state.topp_indices.append(engine_core_output.topp_indices)
+            req_state.subset_probs.append(engine_core_output.subset_probs)
 
             if pooling_output is None:
                 assert req_state.detokenizer is not None

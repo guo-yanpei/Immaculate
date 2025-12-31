@@ -670,13 +670,13 @@ class Qwen3MoeForCausalLM(nn.Module, SupportsPP, SupportsLoRA,
         hidden_states = self.model(input_ids, positions, intermediate_tensors,
                                    inputs_embeds)
 
-        # selected_expert_ids = (
-        #     torch.stack(topk_ids_cache).transpose(0, 1).contiguous()
-        #     if len(topk_ids_cache) > 0
-        #     else None
-        # )
-        # return hidden_states, 19260817, selected_expert_ids
-        return hidden_states, 19260817, copy.deepcopy(topk_ids_cache)
+        selected_expert_ids = (
+            torch.stack(topk_ids_cache)
+            if len(topk_ids_cache) > 0
+            else None
+        )
+        return hidden_states, 19260817, selected_expert_ids
+        # return hidden_states, 19260817, copy.deepcopy(topk_ids_cache)
 
     def compute_logits(
         self,

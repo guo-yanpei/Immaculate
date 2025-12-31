@@ -2318,7 +2318,6 @@ class GPUModelRunner(LoRAModelRunnerMixin, KVConnectorModelRunnerMixin):
             cudagraph_runtime_mode, batch_descriptor = \
                 self.cudagraph_dispatcher.dispatch(batch_descriptor,
                                                    use_cascade_attn)
-
         # This is currently to get around the assert in the DPMetadata
         # where it wants `num_tokens_across_dp` to align with `num_tokens`
         if ubatch_slices is not None:
@@ -2466,8 +2465,12 @@ class GPUModelRunner(LoRAModelRunnerMixin, KVConnectorModelRunnerMixin):
             self.eplb_step()
 
         if selected_expert_ids is not None:
-            selected_expert_ids = [t.detach().cpu().numpy() for t in selected_expert_ids]
-        
+            tmp = []
+            start = 0
+            for i in range(len(logits_indices)):
+                tmp.append(selected_expert_ids[:, start:logits_indices[i]+1].cpu().numpy())
+                start = logits_indices[i]+1
+            selected_expert_ids = tmp
         output = ModelRunnerOutput(
             req_ids=req_ids_output_copy,
             req_id_to_index=req_id_to_index_output_copy,

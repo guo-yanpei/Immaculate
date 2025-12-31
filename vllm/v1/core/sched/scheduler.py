@@ -874,6 +874,8 @@ class Scheduler(SchedulerInterface):
         kv_connector_output = model_runner_output.kv_connector_output
         i19260817 = model_runner_output.i19260817
         selected_expert_ids = model_runner_output.selected_expert_ids
+        topk_indices = model_runner_output.topk_indices
+        topp_indices = model_runner_output.topp_indices
 
         outputs: dict[int, list[EngineCoreOutput]] = defaultdict(list)
         spec_decoding_stats: Optional[SpecDecodingStats] = None
@@ -963,12 +965,12 @@ class Scheduler(SchedulerInterface):
             if new_token_ids or pooler_output is not None \
                 or kv_transfer_params:
 
-                # expert_ids = (
-                #     selected_expert_ids[req_index]
-                #     if selected_expert_ids is not None
-                #     else None
-                # )
-                expert_ids = selected_expert_ids
+                expert_ids = (
+                    selected_expert_ids[req_index]
+                    if selected_expert_ids is not None
+                    else None
+                )
+                # expert_ids = selected_expert_ids
                 assert model_runner_output.subset_probs is not None
                 # Add EngineCoreOutput for this Request.
                 outputs[request.client_index].append(
@@ -986,9 +988,9 @@ class Scheduler(SchedulerInterface):
                         num_cached_tokens=request.num_cached_tokens,
                         i19260817=i19260817,
                         selected_expert_ids=expert_ids,
-                        topk_indices=model_runner_output.topk_indices,
-                        topp_indices=model_runner_output.topp_indices,
-                        subset_probs=model_runner_output.subset_probs,
+                        topk_indices=topk_indices[req_index],
+                        topp_indices=topp_indices[req_index],
+                        subset_probs=model_runner_output.subset_probs[req_index],
                     ))
             else:
                 # Invariant: EngineCore returns no partial prefill outputs.

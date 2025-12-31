@@ -206,7 +206,7 @@ def apply_top_k_top_p(
         logits_sort.masked_fill_(top_p_mask, -float("inf"))
 
         keep_mask = ~top_p_mask
-        topp_indices = [logits_idx[0][keep_mask[0]].detach().cpu().numpy() for i in range(logits.size(0))]
+        topp_indices = [logits_idx[i][keep_mask[i]].detach().cpu().numpy() for i in range(logits.size(0))]
     else:
         topp_indices = None
 

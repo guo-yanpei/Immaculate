@@ -29,24 +29,28 @@ llm = LLM(
 )
 
 print("B) sampling params")
-sp = SamplingParams(temperature=0.7, top_k=20, top_p=0.8, max_tokens=5)
+sp = SamplingParams(temperature=0.7, top_k=20, top_p=0.8, max_tokens=3)
 
 print("C) generate")
-prompt = ["Where is capital of France?"]
+prompt = [
+    "Where is capital of France?", 
+    "What's 2 + 3?",
+    "Explain the theory of relativity in simple terms.",
+]
 out = llm.generate(prompt, sp)
 print("finish inference")
-print("output 0:\n", out[0].outputs[0].text)
+print("output 0:", out[0].outputs[0].text)
+print("output 1:", out[1].outputs[0].text)
+print("output 2:", out[2].outputs[0].text)
+
+id = 2
 with open('/root/autodl-tmp/logs/topk_indices.pkl', 'wb') as f:
-    pickle.dump(out[0].topk_indices, f)
+    pickle.dump(out[id].topk_indices, f)
 
 with open('/root/autodl-tmp/logs/topp_indices.pkl', 'wb') as f:
-    pickle.dump(out[0].topp_indices, f)
-
-print("output 0 top_k:\n", out[0].topk_indices)
-print("output 0 top_p:\n", out[0].topp_indices)
-print("output 0 subset_probs:\n", out[0].subset_probs)
+    pickle.dump(out[id].topp_indices, f)
 
 with open('/root/autodl-tmp/logs/subset_probs.pkl', 'wb') as f:
-    pickle.dump(out[0].subset_probs, f)
+    pickle.dump(out[id].subset_probs, f)
 
-np.save("/root/autodl-tmp/logs/output_token_ids.npy", np.array(out[0].outputs[0].token_ids))
+np.save("/root/autodl-tmp/logs/output_token_ids.npy", np.array(out[id].outputs[0].token_ids))
