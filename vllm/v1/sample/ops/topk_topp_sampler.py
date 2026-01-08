@@ -11,6 +11,7 @@ from vllm import envs
 from vllm.config import LogprobsMode
 from vllm.logger import init_logger
 from vllm.platforms import current_platform
+import numpy as np
 
 logger = init_logger(__name__)
 
@@ -81,21 +82,21 @@ class TopKTopPSampler(nn.Module):
         generators: dict[int, torch.Generator],
         k: Optional[torch.Tensor],
         p: Optional[torch.Tensor],
-    ) -> tuple[torch.Tensor, Optional[torch.Tensor], Optional[torch.Tensor], Optional[list[torch.Tensor]], list[torch.Tensor]]:
+    ) -> tuple[torch.Tensor, Optional[np.ndarray], Optional[np.ndarray], Optional[list[np.ndarray]], Optional[np.ndarray]]:
         """
         PyTorch-native implementation of top-k and top-p sampling.
 
         The logits tensor may be updated in-place.
         """
-        logits, topk_indices, topp_indices = self.apply_top_k_top_p(logits, k, p)
+        logits, topk_indices, topp_indices, topk_logits = self.apply_top_k_top_p(logits, k, p)
         logits_to_return = None
         if self.logprobs_mode == "processed_logits":
             logits_to_return = logits
         elif self.logprobs_mode == "processed_logprobs":
             logits_to_return = logits.log_softmax(dim=-1, dtype=torch.float32)
         probs = logits.softmax(dim=-1, dtype=torch.float32)
-        subset_probs = [probs[i, topp_indices[i]].cpu().numpy() for i in range(probs.size(0))]
-        return random_sample(probs, generators), logits_to_return, topk_indices, topp_indices, subset_probs
+        # subset_probs = [probs[i, topp_indices[i]].cpu().numpy() for i in range(probs.size(0))]
+        return random_sample(probs, generators), logits_to_return, topk_indices, topp_indices, topk_logits
 
     def forward_cuda(
         self,
@@ -166,7 +167,7 @@ def apply_top_k_top_p(
     logits: torch.Tensor,
     k: Optional[torch.Tensor],
     p: Optional[torch.Tensor],
-) -> tuple[torch.Tensor, Optional[torch.Tensor], Optional[list[torch.Tensor]]]:
+) -> tuple[torch.Tensor, Optional[np.ndarray], Optional[list[np.ndarray]], Optional[np.ndarray]]:
     """Apply top-k and top-p masks to the logits.
 
     If a top-p is used, this function will sort the logits tensor,
@@ -193,7 +194,9 @@ def apply_top_k_top_p(
 
         k_int = int(k[0].item())
         topk_indices = logits_idx[:, -k_int:].detach().cpu().numpy()
+        topk_logits = logits_sort[:, -k_int:].detach().cpu().numpy()
     else:
+        assert False
         topk_indices = None
 
     if p is not None:
@@ -212,7 +215,7 @@ def apply_top_k_top_p(
 
     # Re-sort the probabilities.
     logits = logits_sort.scatter(dim=-1, index=logits_idx, src=logits_sort)
-    return logits, topk_indices, topp_indices
+    return logits, topk_indices, topp_indices, topk_logits
 
 
 def apply_top_k_only(

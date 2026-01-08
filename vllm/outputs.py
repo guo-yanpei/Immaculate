@@ -142,7 +142,7 @@ class RequestOutput:
         self.selected_expert_ids = []
         self.topk_indices = []
         self.topp_indices = []
-        self.subset_probs = []
+        self.topk_logits = []
 
     def add(self, next_output: "RequestOutput", aggregate: bool) -> None:
         """Merge subsequent RequestOutput into this one"""

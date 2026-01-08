@@ -971,7 +971,6 @@ class Scheduler(SchedulerInterface):
                     else None
                 )
                 # expert_ids = selected_expert_ids
-                assert model_runner_output.subset_probs is not None
                 # Add EngineCoreOutput for this Request.
                 outputs[request.client_index].append(
                     EngineCoreOutput(
@@ -990,7 +989,7 @@ class Scheduler(SchedulerInterface):
                         selected_expert_ids=expert_ids,
                         topk_indices=topk_indices[req_index],
                         topp_indices=topp_indices[req_index],
-                        subset_probs=model_runner_output.subset_probs[req_index],
+                        topk_logits=model_runner_output.topk_logits[req_index],
                     ))
             else:
                 # Invariant: EngineCore returns no partial prefill outputs.

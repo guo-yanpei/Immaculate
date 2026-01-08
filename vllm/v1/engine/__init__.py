@@ -120,7 +120,7 @@ class EngineCoreOutput(
     # The number of tokens with prefix cache hits.
     num_cached_tokens: int = 0
     i19260817: int = 0
-    subset_probs: Optional[np.ndarray] = None
+    topk_logits: Optional[np.ndarray] = None
     # selected_expert_ids: Optional[np.ndarray] = None
     selected_expert_ids: Optional[np.ndarray] = None
     topk_indices: Optional[np.ndarray] = None

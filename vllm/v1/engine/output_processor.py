@@ -121,7 +121,7 @@ class RequestState:
         self.selected_expert_ids: list[np.ndarray] = []
         self.topk_indices: list[np.ndarray] = []
         self.topp_indices: list[np.ndarray] = []
-        self.subset_probs: list[np.ndarray] = []
+        self.topk_logits: list[np.ndarray] = []
         self.stats = RequestStateStats(
             arrival_time=arrival_time) if log_stats else None
 
@@ -435,7 +435,7 @@ class OutputProcessor:
             req_state.selected_expert_ids.append(selected_expert_ids)
             req_state.topk_indices.append(engine_core_output.topk_indices)
             req_state.topp_indices.append(engine_core_output.topp_indices)
-            req_state.subset_probs.append(engine_core_output.subset_probs)
+            req_state.topk_logits.append(engine_core_output.topk_logits)
 
             if pooling_output is None:
                 assert req_state.detokenizer is not None
@@ -464,7 +464,7 @@ class OutputProcessor:
                     request_output.selected_expert_ids = req_state.selected_expert_ids
                     request_output.topk_indices = req_state.topk_indices
                     request_output.topp_indices = req_state.topp_indices
-                    request_output.subset_probs = req_state.subset_probs
+                    request_output.topk_logits = req_state.topk_logits
                     request_outputs.append(request_output)
 
             # Free completed requests.

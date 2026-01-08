@@ -96,7 +96,7 @@ class Sampler(nn.Module):
         logits = self.apply_penalties(logits, sampling_metadata)
 
         # Sample the next token.
-        sampled, processed_logprobs, topk_indices, topp_indices, subset_probs = self.sample(logits, sampling_metadata)
+        sampled, processed_logprobs, topk_indices, topp_indices, topk_logits = self.sample(logits, sampling_metadata)
         if processed_logprobs is not None:
             raw_logprobs = processed_logprobs
         # Convert sampled token ids to int64 (long) type to ensure compatibility
@@ -120,7 +120,7 @@ class Sampler(nn.Module):
             # token per request.
             sampled_token_ids=sampled.unsqueeze(-1),
             logprobs_tensors=logprobs_tensors,
-            subset_probs=subset_probs,
+            topk_logits=topk_logits,
             topk_indices=topk_indices,
             topp_indices=topp_indices,
         )
@@ -179,7 +179,7 @@ class Sampler(nn.Module):
             logits = processor.apply(logits)
 
         # Apply top_k and/or top_p.
-        random_sampled, processed_logprobs, topk_indices, topp_indices, subset_probs = self.topk_topp_sampler(
+        random_sampled, processed_logprobs, topk_indices, topp_indices, topk_logits = self.topk_topp_sampler(
             logits,
             sampling_metadata.generators,
             sampling_metadata.top_k,
@@ -187,7 +187,7 @@ class Sampler(nn.Module):
         )
 
         if greedy_sampled is None:
-            return random_sampled, processed_logprobs, topk_indices, topp_indices, subset_probs
+            return random_sampled, processed_logprobs, topk_indices, topp_indices, topk_logits
 
         sampled = torch.where(
             sampling_metadata.temperature < _SAMPLING_EPS,
@@ -195,7 +195,7 @@ class Sampler(nn.Module):
             random_sampled,
             out=greedy_sampled,  # Reuse tensor
         )
-        return sampled, processed_logprobs, topk_indices, topp_indices, subset_probs
+        return sampled, processed_logprobs, topk_indices, topp_indices, topk_logits
 
     def compute_logprobs(self, logits: torch.Tensor) -> torch.Tensor:
         return logits.log_softmax(dim=-1, dtype=torch.float32)

@@ -2484,7 +2484,7 @@ class GPUModelRunner(LoRAModelRunnerMixin, KVConnectorModelRunnerMixin):
             selected_expert_ids=selected_expert_ids,
             topk_indices=sampler_output.topk_indices,
             topp_indices=sampler_output.topp_indices,
-            subset_probs=sampler_output.subset_probs,
+            topk_logits=sampler_output.topk_logits,
         )
 
         if not self.use_async_scheduling:

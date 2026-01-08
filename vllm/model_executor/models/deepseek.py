@@ -50,14 +50,13 @@ from vllm.model_executor.layers.vocab_parallel_embedding import (
     ParallelLMHead, VocabParallelEmbedding)
 from vllm.model_executor.model_loader.weight_utils import default_weight_loader
 from vllm.sequence import IntermediateTensors
-
 from .interfaces import SupportsLoRA, SupportsPP
 from .utils import (AutoWeightsLoader, extract_layer_index,
                     is_pp_missing_parameter,
                     make_empty_intermediate_tensors_factory, make_layers,
                     maybe_prefix)
 
-
+topk_ids_cache = []
 class DeepseekMLP(nn.Module):
 
     def __init__(
@@ -168,6 +167,7 @@ class DeepseekMoE(nn.Module):
             router_logits,
             self.top_k,
             renormalize=self.config.norm_topk_prob)
+        topk_ids_cache.append(topk_ids)
 
         final_hidden_states = fused_experts(hidden_states,
                                             self.w1,
@@ -480,9 +480,20 @@ class DeepseekForCausalLM(nn.Module, SupportsLoRA, SupportsPP):
         intermediate_tensors: Optional[IntermediateTensors] = None,
         inputs_embeds: Optional[torch.Tensor] = None,
     ) -> Union[torch.Tensor, IntermediateTensors]:
+        global topk_ids_cache
+        topk_ids_cache.clear()
         hidden_states = self.model(input_ids, positions, intermediate_tensors,
                                    inputs_embeds)
-        return hidden_states
+
+        selected_expert_ids = (
+            torch.stack(topk_ids_cache)
+            if len(topk_ids_cache) > 0
+            else None
+        )
+        return hidden_states, 19260817, selected_expert_ids
+        # hidden_states = self.model(input_ids, positions, intermediate_tensors,
+        #                            inputs_embeds)
+        # return hidden_states
 
     def compute_logits(
         self,
