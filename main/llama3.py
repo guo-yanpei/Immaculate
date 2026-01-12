@@ -30,7 +30,7 @@ prompt = [sample['prompt'] for sample in dataset]
 if os.path.exists(LOG_PREFIX):
     shutil.rmtree(LOG_PREFIX)
 set_seed(42)
-MODEL = "deepseek-ai/meta-llama/Llama-Guard-3-8B"
+MODEL = "meta-llama/Meta-Llama-3-8B-Instruct"
 llm = LLM(
     model=MODEL,
     trust_remote_code=True,
@@ -57,8 +57,5 @@ for idx, text in enumerate(prompt):
         pickle.dump(out[idx].topk_logits, f)
 
     np.save(f"{path}/output_token_ids.npy", np.array(out[idx].outputs[0].token_ids))
-
-    with open(f"{path}/expert_ids.pkl", 'wb') as f:
-        pickle.dump(out[idx].selected_expert_ids, f)
 
 print("finish successfully!")

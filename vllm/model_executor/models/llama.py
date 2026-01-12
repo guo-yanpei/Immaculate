@@ -595,7 +595,7 @@ class LlamaForCausalLM(nn.Module, SupportsLoRA, SupportsPP, SupportsEagle3):
     ) -> Union[torch.Tensor, IntermediateTensors]:
         model_output = self.model(input_ids, positions, intermediate_tensors,
                                   inputs_embeds)
-        return model_output
+        return model_output, 19260817, None
 
     def compute_logits(
         self,

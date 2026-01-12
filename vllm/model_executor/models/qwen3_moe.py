@@ -676,7 +676,6 @@ class Qwen3MoeForCausalLM(nn.Module, SupportsPP, SupportsLoRA,
             else None
         )
         return hidden_states, 19260817, selected_expert_ids
-        # return hidden_states, 19260817, copy.deepcopy(topk_ids_cache)
 
     def compute_logits(
         self,

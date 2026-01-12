@@ -30,7 +30,7 @@ prompt = [sample['prompt'] for sample in dataset]
 if os.path.exists(LOG_PREFIX):
     shutil.rmtree(LOG_PREFIX)
 set_seed(42)
-MODEL = "deepseek-ai/deepseek-moe-16b-base"
+MODEL = "deepseek-ai/DeepSeek-V2-Lite"
 llm = LLM(
     model=MODEL,
     trust_remote_code=True,
