@@ -39,6 +39,7 @@ llm = LLM(
     max_model_len=4096,              # start modest, scale later
     download_dir=CACHE_PREFIX,
     enforce_eager=True,
+    enable_prefix_caching=False,
 )
 sp = SamplingParams(temperature=0.7, top_k=20, top_p=0.8, max_tokens=512)
 
@@ -49,9 +50,6 @@ for idx, text in enumerate(prompt):
     assert len(out[idx].outputs[0].token_ids) == len(out[idx].topk_indices) == len(out[idx].topp_indices) == len(out[idx].topk_logits) == len(out[idx].selected_expert_ids)
     with open(f"{path}/topk_indices.pkl", 'wb') as f:
         pickle.dump(out[idx].topk_indices, f)
-
-    with open(f"{path}/topp_indices.pkl", 'wb') as f:
-        pickle.dump(out[idx].topp_indices, f)
 
     with open(f"{path}/topk_logits.pkl", 'wb') as f:
         pickle.dump(out[idx].topk_logits, f)

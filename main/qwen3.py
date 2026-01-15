@@ -37,16 +37,18 @@ llm = LLM(
     tensor_parallel_size=1,          # single GPU first
     gpu_memory_utilization=0.85,     # give headroom
     max_model_len=4096,              # start modest, scale later
+    dtype="bfloat16",
     download_dir=CACHE_PREFIX,
     enforce_eager=True,
+    enable_prefix_caching=False,
 )
-sp = SamplingParams(temperature=0.7, top_k=20, top_p=0.8, max_tokens=512)
+sp = SamplingParams(temperature=0.7, top_k=20, top_p=0.8, max_tokens=1024)
 
 out = llm.generate(prompt, sp)
 for idx, text in enumerate(prompt):
     path = LOG_PREFIX + md5(text.encode('utf-8')).hexdigest()[:16]
     os.makedirs(path, exist_ok=True)
-    assert len(out[idx].outputs[0].token_ids) == len(out[idx].topk_indices) == len(out[idx].topp_indices) == len(out[idx].topk_logits) == len(out[idx].selected_expert_ids)
+    
     with open(f"{path}/topk_indices.pkl", 'wb') as f:
         pickle.dump(out[idx].topk_indices, f)
 
@@ -57,5 +59,6 @@ for idx, text in enumerate(prompt):
         pickle.dump(out[idx].topk_logits, f)
 
     np.save(f"{path}/output_token_ids.npy", np.array(out[idx].outputs[0].token_ids))
+    np.save(f"{path}/input_token_ids.npy", np.array(out[idx].prompt_token_ids))
 
 print("finish successfully!")

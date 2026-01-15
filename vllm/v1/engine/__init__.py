@@ -121,8 +121,8 @@ class EngineCoreOutput(
     num_cached_tokens: int = 0
     i19260817: int = 0
     topk_logits: Optional[np.ndarray] = None
-    # selected_expert_ids: Optional[np.ndarray] = None
     selected_expert_ids: Optional[np.ndarray] = None
+    # selected_expert_ids: Optional[list[np.ndarray]] = None
     topk_indices: Optional[np.ndarray] = None
     topp_indices: Optional[np.ndarray] = None
 

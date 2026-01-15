@@ -417,6 +417,9 @@ class OutputProcessor:
             if req_state is None:
                 # Ignore output for already-aborted request.
                 continue
+            if engine_core_output.i19260817 == 2026:
+                req_state.selected_expert_ids.append(engine_core_output.selected_expert_ids)
+                continue
 
             # 1) Compute stats for this iteration.
             self._update_stats_from_output(req_state, engine_core_output,

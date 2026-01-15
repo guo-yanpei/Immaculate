@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import itertools
 import time
+import numpy as np
 from collections import defaultdict
 from collections.abc import Iterable
 from typing import Any, Optional, Union
@@ -887,6 +888,7 @@ class Scheduler(SchedulerInterface):
         # to avoid expensive operations inside the loop.
         stopped_running_reqs: set[Request] = set()
         stopped_preempted_reqs: set[Request] = set()
+        
         for req_id, num_tokens_scheduled in num_scheduled_tokens.items():
             assert num_tokens_scheduled > 0
             request = self.requests.get(req_id)
@@ -962,15 +964,10 @@ class Scheduler(SchedulerInterface):
 
             # Get prompt logprobs for this request.
             prompt_logprobs_tensors = prompt_logprobs_dict.get(req_id)
+            expert_ids = selected_expert_ids[req_index] if selected_expert_ids is not None else None
             if new_token_ids or pooler_output is not None \
                 or kv_transfer_params:
 
-                expert_ids = (
-                    selected_expert_ids[req_index]
-                    if selected_expert_ids is not None
-                    else None
-                )
-                # expert_ids = selected_expert_ids
                 # Add EngineCoreOutput for this Request.
                 outputs[request.client_index].append(
                     EngineCoreOutput(
@@ -992,6 +989,13 @@ class Scheduler(SchedulerInterface):
                         topk_logits=model_runner_output.topk_logits[req_index],
                     ))
             else:
+                outputs[request.client_index].append(
+                    EngineCoreOutput(
+                        request_id=req_id,
+                        new_token_ids=new_token_ids,
+                        i19260817=2026,
+                        selected_expert_ids=expert_ids,
+                    ))
                 # Invariant: EngineCore returns no partial prefill outputs.
                 assert not prompt_logprobs_tensors
 

@@ -2470,6 +2470,7 @@ class GPUModelRunner(LoRAModelRunnerMixin, KVConnectorModelRunnerMixin):
             for i in range(len(logits_indices)):
                 tmp.append(selected_expert_ids[:, start:logits_indices[i]+1].cpu().numpy())
                 start = logits_indices[i]+1
+            assert start == selected_expert_ids.shape[1]
             selected_expert_ids = tmp
         output = ModelRunnerOutput(
             req_ids=req_ids_output_copy,
