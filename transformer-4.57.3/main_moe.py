@@ -1,0 +1,204 @@
+import random
+import numpy as np
+import torch
+from transformers import AutoTokenizer, AutoModelForCausalLM
+import pickle
+from datasets import load_dataset
+from hashlib import md5
+from log import verification_log
+import os
+import argparse
+
+def set_seed(seed: int):
+    random.seed(seed)
+    np.random.seed(seed)
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+def main(args):
+    set_seed(42)
+
+    MODEL = args.model
+    CACHE_DIR = os.path.abspath(os.path.expanduser(args.cache_dir))
+    MAX_NEW_TOKEN = args.max_token
+    BATCH_SIZE = args.batch_size
+
+    dataset = load_dataset(
+        "openai_humaneval",
+        split="test",
+        cache_dir=f"{CACHE_DIR}/dataset"
+    )
+    humaneval = [sample['prompt'] for sample in dataset]
+
+    dataset = load_dataset(
+        "gsm8k",
+        "main",
+        split="test",
+        cache_dir=f"{CACHE_DIR}/dataset",
+    )
+    gsm8k = [sample["question"] for sample in dataset]
+
+    dataset = load_dataset(
+        "trivia_qa",
+        "unfiltered.nocontext",
+        split="test",
+        cache_dir=f"{CACHE_DIR}/dataset",
+    )
+    trivia_qa = [sample["question"] for sample in dataset]
+
+    dataset = load_dataset(
+        "stanfordnlp/web_questions",
+        split="test",
+        cache_dir=f"{CACHE_DIR}/dataset"
+    )
+    web_questions = [sample["question"] for sample in dataset]
+
+    prompts = gsm8k[:600] + trivia_qa[:600] + web_questions[:600]
+    print("prompts number:", len(prompts))
+
+    tokenizer = AutoTokenizer.from_pretrained(
+        MODEL,
+        cache_dir=CACHE_DIR,
+        trust_remote_code=True,
+    )
+
+    tokenizer.padding_side = "left"
+    if tokenizer.pad_token_id is None:
+        tokenizer.pad_token = tokenizer.eos_token
+
+    model = AutoModelForCausalLM.from_pretrained(
+        MODEL,
+        dtype=torch.float16 if args.fp16 else torch.float32,
+        device_map="auto",
+        cache_dir=CACHE_DIR,
+        trust_remote_code=True,
+    )
+    model.eval()
+
+    eos_token_id = tokenizer.eos_token_id
+
+    for start_idx in range(0, len(prompts), BATCH_SIZE):
+        end_idx = min(len(prompts), start_idx + BATCH_SIZE)
+        B = end_idx - start_idx
+        verification_log.__init__(B)
+
+        paths = [
+            os.path.join(CACHE_DIR, "logs", args.log_dir, md5(prompts[idx].encode('utf-8')).hexdigest()[:16])
+            for idx in range(start_idx, end_idx)
+        ]
+
+        vllm_topk_indices = []
+        vllm_topk_logits = []
+        vllm_expert_ids = []
+        vllm_output_token_ids = []
+        for path in paths:
+            with open(f"{path}/topk_indices.pkl", 'rb') as f:
+                vllm_topk_indices.append(pickle.load(f))
+            with open(f"{path}/topk_logits.pkl", 'rb') as f:
+                vllm_topk_logits.append(pickle.load(f))
+            with open(f"{path}/expert_ids.pkl", 'rb') as f:
+                vllm_expert_ids.append(pickle.load(f))
+            vllm_output_token_ids.append(np.load(f"{path}/output_token_ids.npy"))
+
+        enc = tokenizer(
+            prompts[start_idx:end_idx],
+            return_tensors="pt",
+            padding=True,
+            truncation=True,
+        )
+        enc = {k: v.to(model.device) for k, v in enc.items()}
+        max_prompt_len = enc['input_ids'].shape[1]
+        prompt_lens = enc['attention_mask'].sum(dim=1).tolist()
+        pad_lens = [max_prompt_len - L for L in prompt_lens]
+
+        L_topk = vllm_topk_indices[0][1].shape[0]
+        sample_step0 = vllm_expert_ids[0][0]
+        n_moe_layers = len(sample_step0)
+        top_k_experts = sample_step0[0].shape[-1]
+        expert_ids_dtype = sample_step0[0].dtype
+
+        topk_indices = []
+        topk_logits = []
+        output_token_ids = []
+        expert_ids = []
+        for i in range(MAX_NEW_TOKEN):
+            ti_list = []
+            tl_list = []
+            oi_list = []
+            for j in range(B):
+                ti_list.append(vllm_topk_indices[j][i] if len(vllm_topk_indices[j]) > i else np.zeros(L_topk, dtype=np.int64))
+                tl_list.append(vllm_topk_logits[j][i] if len(vllm_topk_logits[j]) > i else np.zeros(L_topk))
+                oi_list.append(vllm_output_token_ids[j][i] if len(vllm_output_token_ids[j]) > i else eos_token_id)
+            topk_indices.append(np.stack(ti_list))
+            topk_logits.append(np.stack(tl_list))
+            output_token_ids.append(np.array(oi_list, dtype=np.int64))
+
+            per_layer = []
+            for layer_idx in range(n_moe_layers):
+                rows = []
+                for j in range(B):
+                    if len(vllm_expert_ids[j]) > i:
+                        layer_data = vllm_expert_ids[j][i][layer_idx]
+                    elif i == 0:
+                        layer_data = np.zeros((prompt_lens[j], top_k_experts), dtype=expert_ids_dtype)
+                    else:
+                        layer_data = np.zeros((1, top_k_experts), dtype=expert_ids_dtype)
+                    if i == 0:
+                        pad_len = max_prompt_len - layer_data.shape[0]
+                        if pad_len > 0:
+                            pad = np.zeros((pad_len, top_k_experts), dtype=layer_data.dtype)
+                            layer_data = np.concatenate([pad, layer_data], axis=0)
+                    rows.append(layer_data)
+                per_layer.append(np.concatenate(rows, axis=0))
+            expert_ids.append(per_layer)
+
+        with torch.inference_mode():
+            out_ids = model.generate(
+                **enc,
+                do_sample=True,
+                max_new_tokens=MAX_NEW_TOKEN,
+                use_cache=True,
+                top_k=20,
+                top_p=0.8,
+                temperature=0.7,
+                expert_ids=expert_ids,
+                topk_indices=topk_indices,
+                topk_logits=topk_logits,
+                output_token_ids=output_token_ids,
+            )
+
+        for j, path in enumerate(paths):
+            expert_diff = np.array(verification_log.expert_diff[j])
+            topk_diff = np.array(verification_log.topk_diff[j])
+            topk_kl = np.array(verification_log.topk_kl[j])
+            topk_tvp = np.array(verification_log.topk_tvp[j])
+
+            pad_len = pad_lens[j]
+            if pad_len > 0 and expert_diff.size >= n_moe_layers * max_prompt_len:
+                prefill = expert_diff[:n_moe_layers * max_prompt_len].reshape(n_moe_layers, max_prompt_len)
+                prefill_clean = prefill[:, pad_len:].reshape(-1)
+                rest = expert_diff[n_moe_layers * max_prompt_len:]
+                expert_diff = np.concatenate([prefill_clean, rest])
+
+            with open(os.path.join(path, args.log_name), 'wb') as f:
+                pickle.dump([expert_diff, topk_diff, topk_kl, topk_tvp], f)
+
+        print(f"batch {start_idx}-{end_idx}")
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--model", type=str, required=True)
+    parser.add_argument("--max_token", type=int, default=1024)
+    parser.add_argument("--log_dir", type=str, required=True)
+    parser.add_argument("--fp16", action="store_true")
+    parser.add_argument("--log_name", type=str, default='self.pkl')
+    parser.add_argument("--batch_size", type=int, default=64)
+    parser.add_argument(
+        "--cache-dir",
+        default=os.environ.get("IMMACULATE_CACHE_DIR", ".cache"),
+        help="Root directory for downloaded models, datasets, and logs.",
+    )
+
+    args = parser.parse_args()
+    main(args)

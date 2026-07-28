@@ -1,0 +1,36 @@
+# Local agent and editor state
+.agents/
+.codex/
+.idea/
+.vscode/
+
+# Python and test caches
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Build products
+build/
+dist/
+*.egg-info/
+*.so
+
+# Models, datasets, and Hugging Face caches
+**/.cache/
+**/dataset/
+**/datasets/
+**/models--*/
+**/snapshots/
+**/checkpoints/
+
+# Generated experiment artifacts
+**/logs/
+
+# Local environment files
+.env
+.venv/
+venv/
